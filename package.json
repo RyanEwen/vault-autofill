@@ -216,7 +216,7 @@
     "tldts": "7.6.4"
   },
   "devDependencies": {
-    "@dynamic-solutions-canada/devkit": "github:Dynamic-Solutions-Canada/devkit#v0.34.0",
+    "@dynamic-solutions-canada/devkit": "github:Dynamic-Solutions-Canada/devkit#v0.32.0",
     "@eslint/js": "10.0.1",
     "@resvg/resvg-js": "2.6.2",
     "@simplewebauthn/server": "14.1.0",
