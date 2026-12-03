@@ -18,7 +18,7 @@ VS Code's integrated browser cannot load Chrome extensions, so the official Bitw
 ## Requirements
 
 - VS Code 1.148 or later, in a local, WSL or remote window.
-- The [Bitwarden CLI](https://bitwarden.com/help/cli/) (`bw`), installed where the extension runs (for a WSL or remote window, on that side).
+- Nothing else to install: on first use the extension downloads Bitwarden's official [CLI](https://bitwarden.com/help/cli/) (about 45 MB, once) from Bitwarden's GitHub releases, checks it against a pinned checksum, and keeps it in its own storage. To use your own `bw` instead, set `vaultAutofill.cliPath`.
 - A bitwarden.com or self-hosted Bitwarden account, or a Vaultwarden server. One-time codes need Premium, or an organization item that allows them, as in the CLI.
 
 ## Installation
@@ -84,7 +84,7 @@ Open them from the **Bitwarden** status bar menu (**Settings**) or with **Bitwar
 
 ## Privacy
 
-No telemetry. The extension talks only to the Bitwarden CLI on your machine and to pages you open, and the CLI's encrypted vault copy is the only thing it stores. English only.
+No telemetry. The extension talks only to the Bitwarden CLI on your machine and to pages you open; its one download is the CLI itself, from Bitwarden's GitHub releases. It stores the CLI and the CLI's encrypted vault copy, nothing else. English only.
 
 ## Issues
 

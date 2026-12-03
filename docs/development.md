@@ -7,7 +7,7 @@ Agent instructions, including conventions and gotchas, are in [AGENTS.md](../AGE
 Four processes take part in every fill or passkey:
 
 - **The extension host** (`src/extension.ts`) owns the vault, the pickers and every decision.
-- **The Bitwarden CLI** (`bw`, spawned per command by `src/vault/bw-cli.ts`) does all cryptography and server traffic. The extension gives it a private data folder (`BITWARDENCLI_APPDATA_DIR` under the extension's global storage), passes secrets only through the environment and standard input, and runs one command at a time.
+- **The Bitwarden CLI** (`bw`, spawned per command by `src/vault/bw-cli.ts`; unless the user sets `vaultAutofill.cliPath`, it is Bitwarden's official standalone build, downloaded on first use by `src/vault/cli-installer.ts`) does all cryptography and server traffic. The extension gives it a private data folder (`BITWARDENCLI_APPDATA_DIR` under the extension's global storage), passes secrets only through the environment and standard input, and runs one command at a time.
 - **The integrated browser**, reached through VS Code's proposed `browser` API: one CDP session per tab (`src/browser/browser-bridge.ts`), and one `PageAgent` per page that tracks frames and JavaScript contexts from browser events (`src/browser/page-agent.ts`).
 - **Two scripts in each page:** the fill script (`src/page/autofill-world.ts`) in an isolated world the page cannot reach, and the passkey script (`src/page/passkey-shim.ts`) in the page's main world, replacing `navigator.credentials`.
 
@@ -27,6 +27,10 @@ Pages talk to the extension through two CDP bindings; the names are in `src/page
 - **Passkey requests:** the passkey script sends `create`, `get` and `abort` messages (`src/passkeys/ceremony-messages.ts`), checked field by field by `src/passkeys/ceremony-validation.ts`. Answers go back through a resolver global in the same document, again by `uniqueId`. A ceremony is cancelled when that document goes away.
 
 The origin of every request comes from the browser's frame records, never from the message.
+
+## The Bitwarden CLI pin
+
+`src/vault/cli-installer.ts` pins one CLI release and, for each platform, the file name and SHA-256 that GitHub publishes for Bitwarden's "oss" build (GPL code only). The extension refuses a download that does not match. To move to a newer CLI, run `node scripts/update-cli-pin.mjs` (or pass a version), then `npm run format` and `npm run validate`, and test sign-in, a fill and a passkey before releasing.
 
 ## Requirements
 

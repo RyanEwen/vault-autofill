@@ -82,9 +82,9 @@
       "properties": {
         "vaultAutofill.cliPath": {
           "type": "string",
-          "default": "bw",
+          "default": "",
           "scope": "machine",
-          "markdownDescription": "Path to the Bitwarden CLI (`bw`). Leave as `bw` to use the one on your `PATH`. The extension keeps its own CLI sign-in in its storage folder, separate from `bw` in your terminals."
+          "markdownDescription": "Path to your own Bitwarden CLI (`bw`). Leave empty to let the extension download Bitwarden's official CLI on first use, check it against a pinned checksum, and keep it in its own storage. Either way the extension keeps its own sign-in, separate from `bw` in your terminals."
         },
         "vaultAutofill.syncIntervalMinutes": {
           "type": "number",

@@ -61,16 +61,28 @@ export class BwCli {
   private queue: Promise<unknown> = Promise.resolve()
 
   /**
-   * @param resolveCliPath Returns the configured path to `bw`, read on every run so a settings change applies at once.
+   * @param resolveCliPath Returns the path to `bw`, read on every run so a settings change applies at
+   *   at once. It may install the CLI first, so it can be slow the first time.
    * @param dataDir The CLI's own data folder for this extension (`BITWARDENCLI_APPDATA_DIR`). Keeping it apart from
    *   the default folder means the extension's sign-in and session never replace those of `bw` used in a terminal.
    * @param runner Starts the process; defaults to spawning the real CLI.
    */
   constructor(
-    private readonly resolveCliPath: () => string,
+    private readonly resolveCliPath: () => string | Promise<string>,
     readonly dataDir: string | undefined = undefined,
-    private readonly runner: BwRunner = (request) =>
-      spawnBw(this.resolveCliPath(), request, this.dataDir),
+    private readonly runner: BwRunner = async (request) => {
+      let cliPath: string
+      try {
+        cliPath = await this.resolveCliPath()
+      } catch (error) {
+        // The CLI could not be provided (for example, its download failed).
+        throw new BwError(
+          error instanceof Error ? error.message : String(error),
+          'notFound',
+        )
+      }
+      return spawnBw(cliPath, request, this.dataDir)
+    },
   ) {}
 
   /** Queues one CLI run and resolves with its trimmed standard output. */

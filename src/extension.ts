@@ -9,6 +9,7 @@ import type { PageMessageHandlers } from './browser/page-agent'
 import { PasskeyController } from './passkeys/passkey-controller'
 import { settings, SETTINGS_SECTION } from './settings'
 import { BwCli } from './vault/bw-cli'
+import { CliInstaller } from './vault/cli-installer'
 import { UnlockMemory } from './vault/unlock-memory'
 import { Vault } from './vault/vault'
 import { VaultController } from './vault/vault-controller'
@@ -26,7 +27,13 @@ export async function activate(
   // The extension's own CLI data folder: its sign-in and session stay separate from any `bw` used in a terminal.
   const cliDataDir = join(context.globalStorageUri.fsPath, 'bw-cli')
   await mkdir(cliDataDir, { recursive: true, mode: 0o700 })
-  const cli = new BwCli(settings.cliPath, cliDataDir)
+  // The user's own bw when vaultAutofill.cliPath is set; otherwise the extension's copy,
+  // downloaded and verified on first use.
+  const installer = new CliInstaller(context.globalStorageUri.fsPath)
+  const cli = new BwCli(
+    () => settings.cliPath() || provideCli(installer),
+    cliDataDir,
+  )
   const vault = new Vault(cli)
   const vaultController = new VaultController(
     vault,
@@ -85,6 +92,38 @@ export async function activate(
 
 export function deactivate(): void {
   // Disposables registered on the context lock the vault and close browser sessions.
+}
+
+/**
+ * Returns the extension's own copy of the Bitwarden CLI, downloading it first (with a progress
+ * notification) when this is the first time.
+ */
+async function provideCli(installer: CliInstaller): Promise<string> {
+  if (await installer.isInstalled()) {
+    return installer.programPath
+  }
+  return vscode.window.withProgress(
+    {
+      location: vscode.ProgressLocation.Notification,
+      title: 'Bitwarden: downloading the Bitwarden CLI (once)',
+    },
+    (progress) => {
+      let reported = 0
+      return installer.ensure(() => (received, total) => {
+        if (!total) {
+          return
+        }
+        const percent = Math.floor((received / total) * 100)
+        if (percent > reported) {
+          progress.report({
+            increment: percent - reported,
+            message: `${Math.round(received / 1_048_576)} of ${Math.round(total / 1_048_576)} MB`,
+          })
+          reported = percent
+        }
+      })
+    },
+  )
 }
 
 /** Loads the page scripts and attaches to browser tabs. */

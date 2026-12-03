@@ -22,6 +22,7 @@ See [docs/development.md](docs/development.md) for the processes, the file map a
 - **Write whole items.** `bw edit` clears any field a request leaves out (an item saved without `login.fido2Credentials` loses its passkey). Use `Vault.updateItem`, which syncs, reads the fresh item and writes it back whole.
 - **Never put secrets in arguments.** Passwords, session keys and API keys go through the environment; item JSON through standard input. `bw-cli.ts` refuses arguments outside a safe character set because Windows runs `bw` through `cmd.exe`.
 - **Bitwarden passkey format:** one passkey per login (clients read only the first), ES256 on P-256, GUID credential ids, counter 0 for new ones, incremented and saved before signing only when above 0. Never claim user verification without a master-password check.
+- **The CLI is downloaded, never shipped.** The extension downloads Bitwarden's official CLI on first use and checks it against `CLI_PIN` in `src/vault/cli-installer.ts`. Update the pin only with `scripts/update-cli-pin.mjs`, never by hand, and never bundle the CLI (it is GPL).
 - **The proposed API can change with any VS Code release.** `src/types/vscode.proposed.browser.d.ts` is copied from the VS Code tag matching `engines.vscode`; update both together.
 - **Settings that weaken security are `application` scoped** so a workspace cannot set them. Keep new ones that way.
 - `npm run test:browser` edits vault items; never point it at a real account.

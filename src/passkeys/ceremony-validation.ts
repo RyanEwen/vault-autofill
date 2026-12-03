@@ -17,6 +17,11 @@ const BASE64URL = /^[A-Za-z0-9_-]*$/
 const REQUEST_ID = /^[\w-]{1,64}$/
 const MAX_TEXT = 256
 const MAX_LIST = 256
+/**
+ * WebAuthn sets no upper limit on a challenge, and some sites send long ones (Google's are well over
+ * a kilobyte). This only stops absurd sizes.
+ */
+const MAX_CHALLENGE = 16_384
 
 /** Raised for a message that does not have the expected shape. */
 export class InvalidPasskeyMessage extends Error {}
@@ -87,7 +92,7 @@ function createOptions(value: unknown): CreateOptionsMessage {
       displayName:
         optionalText(user.displayName, 'user.displayName', MAX_TEXT) ?? '',
     },
-    challenge: base64url(options.challenge, 'challenge', 1, 1024),
+    challenge: base64url(options.challenge, 'challenge', 1, MAX_CHALLENGE),
     pubKeyCredParams: list(
       options.pubKeyCredParams,
       'pubKeyCredParams',
@@ -123,7 +128,7 @@ function getOptions(value: unknown): GetOptionsMessage {
   const options = record(value, 'options')
   return {
     rpId: optionalText(options.rpId, 'rpId', 253),
-    challenge: base64url(options.challenge, 'challenge', 1, 1024),
+    challenge: base64url(options.challenge, 'challenge', 1, MAX_CHALLENGE),
     allowCredentials:
       options.allowCredentials === undefined
         ? undefined

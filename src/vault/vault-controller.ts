@@ -389,19 +389,19 @@ export class VaultController implements vscode.Disposable {
       return
     }
     if (this.vault.state === 'missingCli') {
+      const reason =
+        this.vault.lastError ?? 'The Bitwarden CLI could not be started.'
       const choice = await vscode.window.showWarningMessage(
-        'The Bitwarden CLI (bw) was not found. Install it, or set its path in this extension’s settings.',
+        `Bitwarden: ${reason}`,
+        'Retry',
         'Open Settings',
-        'Get the CLI',
       )
-      if (choice === 'Open Settings') {
+      if (choice === 'Retry') {
+        await this.vault.refreshStatus().catch(() => undefined)
+      } else if (choice === 'Open Settings') {
         await vscode.commands.executeCommand(
           'workbench.action.openSettings',
           'vaultAutofill.cliPath',
-        )
-      } else if (choice === 'Get the CLI') {
-        await vscode.env.openExternal(
-          vscode.Uri.parse('https://bitwarden.com/help/cli/'),
         )
       }
       return

@@ -116,6 +116,7 @@ export class Vault {
     } catch (error) {
       this.forget()
       if (error instanceof BwError && error.kind === 'notFound') {
+        this.failure = error.message
         this.setState('missingCli')
       } else {
         this.failure = error instanceof Error ? error.message : String(error)

@@ -9,6 +9,17 @@ import {
 const challenge = 'A'.repeat(43)
 
 describe('parsePasskeyMessage', () => {
+  it('accepts the long challenges some sites send (Google)', () => {
+    const message = parsePasskeyMessage(
+      JSON.stringify({
+        kind: 'get',
+        requestId: 'r1',
+        options: { rpId: 'google.com', challenge: 'A'.repeat(4000) },
+      }),
+    )
+    assert.equal(message.kind, 'get')
+  })
+
   it('accepts a well-formed sign-in request', () => {
     const message = parsePasskeyMessage(
       JSON.stringify({

@@ -39,7 +39,8 @@ function bounded(key: string, fallback: number, max: number): number {
 }
 
 export const settings = {
-  cliPath: (): string => read('cliPath', 'bw') || 'bw',
+  /** The user's own `bw`, or `''` to use the copy the extension downloads. */
+  cliPath: (): string => read<string>('cliPath', '').trim(),
   syncIntervalMinutes: (): number => bounded('syncIntervalMinutes', 5, 1440),
   lockAfterIdleMinutes: (): number => bounded('lockAfterIdleMinutes', 30, 1440),
   stayUnlockedAfterRestart: (): boolean =>
