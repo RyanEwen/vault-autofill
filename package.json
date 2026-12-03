@@ -3,7 +3,7 @@
   "displayName": "Bitwarden for VS Code (unofficial)",
   "description": "Fills logins, one-time codes and passkeys from your Bitwarden\u00ae or Vaultwarden vault into VS Code's integrated browser. Not affiliated with Bitwarden, Inc.",
   "version": "0.2.0",
-  "publisher": "ryanewen",
+  "publisher": "RyanEwen",
   "icon": "assets/generated/icon-256.png",
   "license": "MIT",
   "packageManager": "npm@11.19.1",
