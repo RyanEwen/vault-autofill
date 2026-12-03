@@ -65,4 +65,4 @@ Build, then install the package with **Extensions: Install from VSIX...**, or ru
 
 ## Releasing
 
-Releases follow the `release` skill in `.agents/skills/release/SKILL.md`: approved notes in `release-notes/<version>.md`, a `Bump version to vX.Y.Z` commit, an annotated tag, and the `Release` workflow, which reruns the gate, attaches the `.vsix` and `SHA256SUMS` to a GitHub Release, and publishes to the Marketplace when the `VSCE_PAT` secret is set.
+Releases follow the `release` skill in `.agents/skills/release/SKILL.md`: approved notes in `release-notes/<version>.md`, a `Bump version to vX.Y.Z` commit, an annotated tag, and the `Release` workflow, which reruns the gate, attaches the `.vsix` and `SHA256SUMS` to a GitHub Release, and publishes the same file to the Marketplace through trusted publishing (the `RyanEwen` publisher's policy names this repository and `release.yml`; no token is stored).

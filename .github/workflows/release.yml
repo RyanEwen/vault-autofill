@@ -1,8 +1,12 @@
 name: Release
 
 # Releases a vX.Y.Z tag (REL-5): reruns the gate, checks that the tag, package.json and the notes
-# file agree, attaches the .vsix and SHA256SUMS to a GitHub Release (DIST-5), then publishes to the
-# Visual Studio Marketplace when the VSCE_PAT secret is set. Never falls back to generated notes.
+# file agree, attaches the .vsix and SHA256SUMS to a GitHub Release (DIST-5), then publishes that
+# same file to the Visual Studio Marketplace. Never falls back to generated notes.
+#
+# Publishing uses the Marketplace's trusted publishing: GitHub's OIDC token proves this repository
+# and workflow, and the RyanEwen publisher's trusted publishing policy names them. No token or
+# secret is stored anywhere.
 
 on:
   push:
@@ -103,14 +107,46 @@ jobs:
             --notes-file "$RUNNER_TEMP/release-body.md" \
             --latest
 
-      # The extension uses VS Code's proposed browser API, so publishing names it explicitly.
-      - name: Publish to the Marketplace
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-          VSIX: ${{ steps.package.outputs.vsix }}
-        run: |
-          if [[ -z "$VSCE_PAT" ]]; then
-            echo "::warning::VSCE_PAT is not set, so the Marketplace was not updated."
-            exit 0
-          fi
-          npx vsce publish --packagePath "$VSIX" --allow-proposed-apis browser
+      # The Marketplace job publishes exactly this file.
+      - name: Keep the package for publishing
+        uses: actions/upload-artifact@v7
+        with:
+          name: vsix
+          path: ${{ steps.package.outputs.vsix }}
+          if-no-files-found: error
+
+  marketplace:
+    name: Publish to the Marketplace
+    needs: [release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # Lets the job ask GitHub for the OIDC token the Marketplace checks.
+      id-token: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install the pinned npm
+        run: npm install -g npm@11.19.1
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Fetch the released package
+        uses: actions/download-artifact@v8
+        with:
+          name: vsix
+          path: vsix
+
+      # If this fails (for example, before the trusted publishing policy existed), fix the cause and
+      # re-run only this job: gh run rerun <run> --failed. The extension uses VS Code's proposed
+      # browser API, so publishing names it explicitly.
+      - name: Publish
+        run: npx vsce publish --oidc --packagePath vsix/*.vsix --allow-proposed-apis browser
