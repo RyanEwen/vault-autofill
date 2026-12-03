@@ -22,9 +22,15 @@ export const PASSKEY_RESOLVER = '__vaultAutofillPasskeyResolve'
 export type FieldKind = 'login' | 'totp'
 
 /** Sent by the fill script when the user clicks the fill button in a field. */
-export interface AutofillRequestMessage {
-  kind: 'open'
-  field: FieldKind
+export type AutofillRequestMessage =
+  | { kind: 'open'; field: FieldKind }
+  /** Sent once when the fill script starts, so the extension can send its options. */
+  | { kind: 'ready' }
+
+/** Options the extension sends the fill script. */
+export interface AutofillOptions {
+  /** Whether to show the fill button in fields: off by setting, or on an excluded site. */
+  showButton: boolean
 }
 
 /** Values to fill; any left out are not touched. */
@@ -53,4 +59,5 @@ export interface FrameFieldSummary {
 export interface AutofillApi {
   fill(values: FillValues): FillResult
   summary(): FrameFieldSummary
+  setOptions(options: AutofillOptions): void
 }

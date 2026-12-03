@@ -3,6 +3,7 @@ import * as vscode from 'vscode'
 import { CdpClient } from './cdp-client'
 import {
   PageAgent,
+  type PageAgentOptions,
   type PageMessageHandlers,
   type PageScripts,
 } from './page-agent'
@@ -34,8 +35,21 @@ export class BrowserBridge implements vscode.Disposable {
     private readonly scripts: PageScripts,
     private readonly handlers: PageMessageHandlers,
     private readonly log: vscode.LogOutputChannel,
-    private readonly hideElectron: () => boolean = () => false,
+    private readonly options: Pick<
+      PageAgentOptions,
+      'hideElectron' | 'fillButtonFor'
+    > = {},
   ) {}
+
+  /** Re-sends the fill button setting to every attached page, after the setting changes. */
+  async applyFillButton(): Promise<void> {
+    for (const connection of this.connections.values()) {
+      const current = await connection
+      for (const page of current?.pages.values() ?? []) {
+        await page.applyFillOptions()
+      }
+    }
+  }
 
   /** Re-applies the identity setting to every attached page, after the setting changes. */
   async applyIdentity(): Promise<void> {
@@ -181,9 +195,11 @@ export class BrowserBridge implements vscode.Disposable {
       sessionId,
       this.scripts,
       this.handlers,
-      // VS Code keeps one object per tab, so identity says whether this tab is the active one.
-      () => vscode.window.activeBrowserTab === tab,
-      this.hideElectron,
+      {
+        ...this.options,
+        // VS Code keeps one object per tab, so identity says whether this tab is the active one.
+        isActiveTab: () => vscode.window.activeBrowserTab === tab,
+      },
     )
     connection.pages.set(sessionId, agent)
     try {

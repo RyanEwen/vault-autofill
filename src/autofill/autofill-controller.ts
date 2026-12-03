@@ -10,6 +10,7 @@ import type {
   FrameFieldSummary,
 } from '../page/page-protocol'
 import { pickOne, type PickItem } from '../ui/pick'
+import { settings } from '../settings'
 import { itemMatchesUrl } from '../vault/uri-matching'
 import type { Vault } from '../vault/vault'
 import type { VaultController } from '../vault/vault-controller'
@@ -28,9 +29,6 @@ interface FillTarget {
   /** The frame's URL when the fill was requested, as the browser reported it. */
   url: string
 }
-
-/** How long a copied one-time code stays on the clipboard before it is cleared (if still there). */
-const CLIPBOARD_CLEAR_MS = 60_000
 
 /**
  * Filling logins and one-time codes into pages.
@@ -162,6 +160,12 @@ export class AutofillController {
     target: FillTarget,
     field: FieldKind,
   ): Promise<void> {
+    if (settings.isExcluded(target.url)) {
+      void vscode.window.showInformationMessage(
+        `${hostOf(target.url)} is in your excluded sites (vaultAutofill.excludedDomains), so nothing is filled there.`,
+      )
+      return
+    }
     if (!(await this.vaultController.ensureUnlocked())) {
       return
     }
@@ -229,7 +233,9 @@ export class AutofillController {
         : Boolean(item.login?.username || item.login?.password),
     )
     const matching = usable
-      .filter((item) => itemMatchesUrl(item, pageUrl))
+      .filter((item) =>
+        itemMatchesUrl(item, pageUrl, settings.defaultUriMatch()),
+      )
       .sort(byName)
     const host = hostOf(pageUrl)
 
@@ -278,7 +284,10 @@ export class AutofillController {
         matchOnDetail: true,
       },
     )
-    if (!picked || itemMatchesUrl(picked, pageUrl)) {
+    if (
+      !picked ||
+      itemMatchesUrl(picked, pageUrl, settings.defaultUriMatch())
+    ) {
       return picked
     }
 
@@ -305,22 +314,24 @@ export class AutofillController {
     }
   }
 
-  /** Copies a code the page had no field for, so it is ready for the next page, and clears it after a minute. */
+  /**
+   * Copies a code the page had no field for, so it is ready for the next page, and clears it after
+   * `clearClipboardSeconds` (if it is still on the clipboard; `0` leaves it).
+   */
   private async offerCode(code: string): Promise<void> {
-    if (
-      !vscode.workspace
-        .getConfiguration('vaultAutofill')
-        .get<boolean>('copyTotpAfterFill', true)
-    ) {
+    if (!settings.copyTotpAfterFill()) {
       return
     }
     await vscode.env.clipboard.writeText(code)
     vscode.window.setStatusBarMessage('$(key) One-time code copied', 5_000)
-    setTimeout(async () => {
-      if ((await vscode.env.clipboard.readText()) === code) {
-        await vscode.env.clipboard.writeText('')
-      }
-    }, CLIPBOARD_CLEAR_MS)
+    const seconds = settings.clearClipboardSeconds()
+    if (seconds > 0) {
+      setTimeout(async () => {
+        if ((await vscode.env.clipboard.readText()) === code) {
+          await vscode.env.clipboard.writeText('')
+        }
+      }, seconds * 1000)
+    }
   }
 }
 

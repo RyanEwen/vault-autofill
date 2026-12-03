@@ -184,6 +184,8 @@ async function main(): Promise<void> {
   let agent: PageAgent | undefined
   // Stands in for "is this the active browser tab", so the check can play a background tab.
   let tabIsActive = true
+  // Stands in for the fill button setting and excluded sites.
+  let fillButtonOn = true
   client.onEvent((event) => {
     if (event.method === 'Target.attachedToTarget') {
       const info = event.params as {
@@ -191,13 +193,10 @@ async function main(): Promise<void> {
         targetInfo: { type: string }
       }
       if (info.targetInfo.type === 'page' && !agent) {
-        agent = new PageAgent(
-          client,
-          info.sessionId,
-          scripts,
-          handlers,
-          () => tabIsActive,
-        )
+        agent = new PageAgent(client, info.sessionId, scripts, handlers, {
+          isActiveTab: () => tabIsActive,
+          fillButtonFor: () => fillButtonOn,
+        })
         void agent.start()
       }
     }
@@ -234,6 +233,14 @@ async function main(): Promise<void> {
         agent!.sessionId,
       )
     }
+  }
+  /** Clicks inside a field, which focuses it and shows the fill button when allowed. */
+  const clickFieldOnly = async (selector: string) => {
+    const rect = await evaluate<{ left: number; top: number; height: number }>(
+      `(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { left: r.left, top: r.top, height: r.height } })()`,
+    )
+    await click(rect.left + 10, rect.top + rect.height / 2)
+    await sleep(150)
   }
   /** Clicks a field, then the fill button the fill script places inside its right edge. */
   const clickFillButton = async (selector: string) => {
@@ -319,6 +326,25 @@ async function main(): Promise<void> {
     pass(
       'leaves conditional passkey requests silent until the site cancels them',
     )
+
+    // 2c. The fill button honours its setting (and excluded sites), on pages already open.
+    const buttonShown = () =>
+      evaluate<boolean>(
+        `[...document.documentElement.children].some((element) => element.tagName === 'DIV' && element.style.zIndex === '2147483647' && element.style.display === 'block')`,
+      )
+    fillButtonOn = false
+    await agent!.applyFillOptions()
+    await evaluate('document.activeElement?.blur()')
+    await sleep(200)
+    await clickFieldOnly('#username')
+    assert.equal(await buttonShown(), false, 'button shown while turned off')
+    fillButtonOn = true
+    await agent!.applyFillOptions()
+    await evaluate('document.activeElement?.blur()')
+    await sleep(200)
+    await clickFieldOnly('#username')
+    assert.equal(await buttonShown(), true, 'button missing while turned on')
+    pass('shows the fill button only when the setting allows it')
 
     // 3. Fill a login from the button in the username field.
     const login = await vault.createLogin((item) => {

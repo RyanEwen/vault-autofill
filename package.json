@@ -62,6 +62,11 @@
         "command": "vaultAutofill.showStatus",
         "title": "Show Vault Status",
         "category": "Bitwarden"
+      },
+      {
+        "command": "vaultAutofill.openSettings",
+        "title": "Open Settings",
+        "category": "Bitwarden"
       }
     ],
     "keybindings": [
@@ -97,11 +102,70 @@
           "scope": "application",
           "maximum": 1440
         },
+        "vaultAutofill.timeoutAction": {
+          "type": "string",
+          "enum": [
+            "lock",
+            "logOut"
+          ],
+          "enumDescriptions": [
+            "Lock: unlock again with your master password.",
+            "Sign out: removes the extension's local copy of the vault; sign in again to use it."
+          ],
+          "default": "lock",
+          "scope": "application",
+          "markdownDescription": "What happens after `#vaultAutofill.lockAfterIdleMinutes#` without use."
+        },
+        "vaultAutofill.defaultUriMatch": {
+          "type": "string",
+          "enum": [
+            "domain",
+            "host",
+            "startsWith",
+            "regularExpression",
+            "exact",
+            "never"
+          ],
+          "enumDescriptions": [
+            "Base domain: example.com matches login.example.com.",
+            "Host: the host name and port must match.",
+            "Starts with: the page address must start with the saved one.",
+            "Regular expression: the saved URI is a regular expression.",
+            "Exact: the page address must equal the saved one.",
+            "Never: such URIs never match."
+          ],
+          "default": "domain",
+          "scope": "application",
+          "markdownDescription": "How saved website addresses that have no match setting of their own are compared with the page, like Bitwarden's **Default URI match detection**. The CLI cannot read your account's own default, so set it here if you changed it there."
+        },
         "vaultAutofill.copyTotpAfterFill": {
           "type": "boolean",
           "default": true,
           "description": "After filling a login that has a two-factor secret, copy its current code to the clipboard so it is ready for the next page.",
           "scope": "application"
+        },
+        "vaultAutofill.clearClipboardSeconds": {
+          "type": "number",
+          "default": 60,
+          "minimum": 0,
+          "maximum": 3600,
+          "scope": "application",
+          "markdownDescription": "Clear a copied one-time code from the clipboard after this many seconds, if it is still there. Set to `0` to leave it."
+        },
+        "vaultAutofill.showFillButton": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Show the fill button in login and one-time-code fields. When off, fill with `Ctrl+Shift+L` (**Bitwarden: Fill Login in Browser**)."
+        },
+        "vaultAutofill.excludedDomains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "application",
+          "markdownDescription": "Sites where the extension stays out entirely: no fill button, no fills and no passkeys (the browser handles passkey requests itself). Each entry, such as `example.com`, also covers its subdomains."
         },
         "vaultAutofill.passkeys.enabled": {
           "type": "boolean",

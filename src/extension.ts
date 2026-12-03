@@ -7,6 +7,7 @@ import { AutofillController } from './autofill/autofill-controller'
 import { BrowserBridge } from './browser/browser-bridge'
 import type { PageMessageHandlers } from './browser/page-agent'
 import { PasskeyController } from './passkeys/passkey-controller'
+import { settings, SETTINGS_SECTION } from './settings'
 import { BwCli } from './vault/bw-cli'
 import { Vault } from './vault/vault'
 import { VaultController } from './vault/vault-controller'
@@ -24,13 +25,7 @@ export async function activate(
   // The extension's own CLI data folder: its sign-in and session stay separate from any `bw` used in a terminal.
   const cliDataDir = join(context.globalStorageUri.fsPath, 'bw-cli')
   await mkdir(cliDataDir, { recursive: true, mode: 0o700 })
-  const cli = new BwCli(
-    () =>
-      vscode.workspace
-        .getConfiguration('vaultAutofill')
-        .get<string>('cliPath', 'bw') || 'bw',
-    cliDataDir,
-  )
+  const cli = new BwCli(settings.cliPath, cliDataDir)
   const vault = new Vault(cli)
   const vaultController = new VaultController(vault, log)
   context.subscriptions.push(vaultController)
@@ -69,6 +64,9 @@ export async function activate(
     vscode.commands.registerCommand('vaultAutofill.fillLogin', () =>
       autofill.fillActivePage(),
     ),
+    vscode.commands.registerCommand('vaultAutofill.openSettings', () =>
+      vaultController.openSettings(),
+    ),
     vscode.commands.registerCommand('vaultAutofill.showStatus', () =>
       vaultController.showStatus(),
     ),
@@ -95,22 +93,30 @@ async function startBridge(
     readFile(context.asAbsolutePath('dist/page/autofill-world.js'), 'utf8'),
     readFile(context.asAbsolutePath('dist/page/passkey-shim.js'), 'utf8'),
   ])
-  const hideElectron = () =>
-    vscode.workspace
-      .getConfiguration('vaultAutofill')
-      .get<boolean>('hideElectronFromSites', true)
   const bridge = new BrowserBridge(
     { autofill, passkey },
     { onAutofillMessage, onPasskeyMessage },
     log,
-    hideElectron,
+    {
+      hideElectron: settings.hideElectronFromSites,
+      fillButtonFor: (pageUrl: string) =>
+        settings.showFillButton() && !settings.isExcluded(pageUrl),
+    },
   )
   bridge.start()
   context.subscriptions.push(
     bridge,
     vscode.workspace.onDidChangeConfiguration((event) => {
-      if (event.affectsConfiguration('vaultAutofill.hideElectronFromSites')) {
+      if (
+        event.affectsConfiguration(`${SETTINGS_SECTION}.hideElectronFromSites`)
+      ) {
         void bridge.applyIdentity()
+      }
+      if (
+        event.affectsConfiguration(`${SETTINGS_SECTION}.showFillButton`) ||
+        event.affectsConfiguration(`${SETTINGS_SECTION}.excludedDomains`)
+      ) {
+        void bridge.applyFillButton()
       }
     }),
   )

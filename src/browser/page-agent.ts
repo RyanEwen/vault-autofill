@@ -4,6 +4,7 @@ import {
   AUTOFILL_WORLD,
   PASSKEY_BINDING,
   PASSKEY_RESOLVER,
+  type AutofillOptions,
 } from '../page/page-protocol'
 import type { CdpClient, CdpEvent } from './cdp-client'
 import {
@@ -48,11 +49,24 @@ export interface PageScripts {
   passkey: string
 }
 
+/** Per-page behaviour the extension decides; each is read whenever it is needed. */
+export interface PageAgentOptions {
+  /** Whether this page's tab is the one the user is looking at. Requests from other tabs are refused, so a background page cannot open a picker. */
+  isActiveTab?: () => boolean
+  /** Whether to present the browser to sites without its Electron token. */
+  hideElectron?: () => boolean
+  /** Whether the fill script should show its button on a page at this URL (off by setting, or an excluded site). */
+  fillButtonFor?: (pageUrl: string) => boolean
+}
+
 /** Whether the user can see and is using the document, judged from the isolated world, which the page cannot fake. */
 export interface UserPresence {
   hasFocus: boolean
   hasActivation: boolean
 }
+
+/** The fill script's start-up message, exactly as it sends it. */
+const READY_MESSAGE = JSON.stringify({ kind: 'ready' })
 
 interface ContextInfo {
   frameId: string
@@ -77,19 +91,22 @@ export class PageAgent {
   private originalIdentity: UserAgentOverride | undefined
   private identityOverridden = false
 
-  /**
-   * @param isActiveTab Says whether this page's tab is the one the user is looking at. Requests
-   *   from other tabs are refused, so a background page cannot open a picker.
-   * @param hideElectron Says whether to present the browser to sites without its Electron token.
-   */
+  readonly isActiveTab: () => boolean
+  private readonly options: Required<PageAgentOptions>
+
   constructor(
     private readonly client: CdpClient,
     readonly sessionId: string,
     private readonly scripts: PageScripts,
     private readonly handlers: PageMessageHandlers,
-    readonly isActiveTab: () => boolean = () => true,
-    private readonly hideElectron: () => boolean = () => false,
+    options: PageAgentOptions = {},
   ) {
+    this.options = {
+      isActiveTab: options.isActiveTab ?? (() => true),
+      hideElectron: options.hideElectron ?? (() => false),
+      fillButtonFor: options.fillButtonFor ?? (() => true),
+    }
+    this.isActiveTab = this.options.isActiveTab
     this.unsubscribe = client.onEvent((event) => {
       if (event.sessionId === sessionId) {
         this.handleEvent(event)
@@ -137,7 +154,7 @@ export class PageAgent {
       return
     }
 
-    if (this.hideElectron()) {
+    if (this.options.hideElectron()) {
       if (mentionsElectron(original.userAgent, original.userAgentMetadata)) {
         await this.send(
           'Emulation.setUserAgentOverride',
@@ -185,6 +202,29 @@ export class PageAgent {
         wow64: value.metadata.wow64,
       },
     }
+  }
+
+  /** Sends every loaded fill script its options again, after the settings change. */
+  async applyFillOptions(): Promise<void> {
+    for (const context of this.contexts.values()) {
+      const frame = this.frames.get(context.frameId)
+      if (context.world === 'autofill' && frame) {
+        await this.sendFillOptions(context.uniqueId, frame.url)
+      }
+    }
+  }
+
+  private async sendFillOptions(
+    contextUniqueId: string,
+    pageUrl: string,
+  ): Promise<void> {
+    const options: AutofillOptions = {
+      showButton: this.options.fillButtonFor(pageUrl),
+    }
+    await this.callAutofill(
+      contextUniqueId,
+      `api.setOptions(${JSON.stringify(options)})`,
+    ).catch(() => undefined)
   }
 
   /** The frame's current state, or `undefined` once it has gone. */
@@ -418,6 +458,11 @@ export class PageAgent {
     }
 
     if (name === AUTOFILL_BINDING && context.world === 'autofill') {
+      // The fill script's start-up message is answered here: it only asks for its options.
+      if (payload === READY_MESSAGE) {
+        void this.sendFillOptions(context.uniqueId, frame.url)
+        return
+      }
       this.handlers.onAutofillMessage(payload, source)
     } else if (name === PASSKEY_BINDING && context.world === 'main') {
       this.handlers.onPasskeyMessage(payload, source)

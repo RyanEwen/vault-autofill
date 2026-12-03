@@ -2,9 +2,11 @@ import * as vscode from 'vscode'
 
 import { askMasterPassword, pickOne } from '../ui/pick'
 import { BwError } from './bw-cli'
+import { settings, SETTINGS_SECTION } from '../settings'
 import type { UnlockResult, Vault } from './vault'
 
-const SETTINGS = 'vaultAutofill'
+/** This extension's id, for opening its settings. Permanent: never change it. */
+const EXTENSION_ID = 'ryanewen.vault-autofill'
 
 /** Two-step login methods the CLI accepts (Bitwarden's provider numbers). */
 const TWO_STEP_AUTHENTICATOR = 0
@@ -49,7 +51,7 @@ export class VaultController implements vscode.Disposable {
     this.disposables.push(
       { dispose: vault.onDidChange(() => this.onVaultChanged()) },
       vscode.workspace.onDidChangeConfiguration((event) => {
-        if (event.affectsConfiguration(SETTINGS)) {
+        if (event.affectsConfiguration(SETTINGS_SECTION)) {
           this.scheduleSync()
           this.touch()
         }
@@ -138,9 +140,7 @@ export class VaultController implements vscode.Disposable {
 
   /** Whether the master password was checked within the `passkeys.verificationMinutes` window. */
   hasRecentVerification(): boolean {
-    const windowMinutes = vscode.workspace
-      .getConfiguration(SETTINGS)
-      .get<number>('passkeys.verificationMinutes', 5)
+    const windowMinutes = settings.verificationMinutes()
     return (
       windowMinutes > 0 &&
       Date.now() - this.lastVerifiedAt < windowMinutes * 60_000
@@ -150,7 +150,7 @@ export class VaultController implements vscode.Disposable {
   /** Records vault use, restarting the auto-lock countdown. */
   touch(): void {
     clearTimeout(this.idleTimer)
-    const minutes = minutesSetting('lockAfterIdleMinutes', 30)
+    const minutes = settings.lockAfterIdleMinutes()
     if (minutes > 0 && this.vault.state === 'unlocked') {
       this.idleTimer = setTimeout(
         () => void this.lock('idle'),
@@ -159,9 +159,18 @@ export class VaultController implements vscode.Disposable {
     }
   }
 
+  /**
+   * Locks the vault. After the idle timeout, `timeoutAction` may ask for a full sign-out instead,
+   * which also removes the extension's local copy of the vault.
+   */
   async lock(reason: 'user' | 'idle' = 'user'): Promise<void> {
     clearTimeout(this.idleTimer)
     this.lastVerifiedAt = 0
+    if (reason === 'idle' && settings.timeoutAction() === 'logOut') {
+      await this.vault.logOut()
+      this.log.info('Signed out after the idle timeout.')
+      return
+    }
     await this.vault.lock()
     this.scheduleSync()
     if (reason === 'idle') {
@@ -186,7 +195,7 @@ export class VaultController implements vscode.Disposable {
   async showStatus(): Promise<void> {
     await this.vault.refreshStatus().catch(() => undefined)
     const account = this.vault.account
-    type Action = 'unlock' | 'lock' | 'sync' | 'login'
+    type Action = 'unlock' | 'lock' | 'sync' | 'login' | 'explain' | 'settings'
     const items: (vscode.QuickPickItem & { action?: Action })[] = []
 
     if (account.email) {
@@ -219,12 +228,10 @@ export class VaultController implements vscode.Disposable {
         })
         break
       default:
+        items.push({ label: "$(warning) Show what's wrong", action: 'explain' })
         break
     }
-    if (items.every((item) => !item.action)) {
-      await this.explainState()
-      return
-    }
+    items.push({ label: '$(gear) Settings', action: 'settings' })
 
     const chosen = await vscode.window.showQuickPick(items, {
       title: 'Bitwarden',
@@ -242,7 +249,21 @@ export class VaultController implements vscode.Disposable {
       case 'login':
         void this.signIn()
         break
+      case 'explain':
+        void this.explainState()
+        break
+      case 'settings':
+        await this.openSettings()
+        break
     }
+  }
+
+  /** Opens VS Code's settings filtered to this extension. */
+  async openSettings(): Promise<void> {
+    await vscode.commands.executeCommand(
+      'workbench.action.openSettings',
+      `@ext:${EXTENSION_ID}`,
+    )
   }
 
   dispose(): void {
@@ -606,7 +627,7 @@ export class VaultController implements vscode.Disposable {
 
   private scheduleSync(): void {
     clearTimeout(this.syncTimer)
-    const minutes = minutesSetting('syncIntervalMinutes', 5)
+    const minutes = settings.syncIntervalMinutes()
     if (minutes <= 0 || this.vault.state !== 'unlocked') {
       return
     }
@@ -681,15 +702,4 @@ function timeAgo(when: Date): string {
   }
   const days = Math.round(hours / 24)
   return `${days} days ago`
-}
-
-/**
- * A minutes setting, kept between 0 and a day: Node's timers cannot wait longer than about 24.8
- * days, and a bigger value would fire immediately instead.
- */
-function minutesSetting(key: string, fallback: number): number {
-  const value = vscode.workspace
-    .getConfiguration(SETTINGS)
-    .get<number>(key, fallback)
-  return Number.isFinite(value) ? Math.min(Math.max(value, 0), 1440) : fallback
 }

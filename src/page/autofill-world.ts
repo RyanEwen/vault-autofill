@@ -2,6 +2,7 @@ import {
   AUTOFILL_API,
   AUTOFILL_BINDING,
   type AutofillApi,
+  type AutofillOptions,
   type FieldKind,
   type FillResult,
   type FillValues,
@@ -303,6 +304,7 @@ import {
   const BUTTON_SIZE = 22
   let buttonHost: HTMLDivElement | undefined
   let buttonFor: HTMLInputElement | undefined
+  let options: AutofillOptions = { showButton: false }
   let hideTimer: number | undefined
 
   function ensureButton(): HTMLDivElement {
@@ -369,6 +371,9 @@ import {
         return
       }
       window.clearTimeout(hideTimer)
+      if (!options.showButton) {
+        return
+      }
       buttonFor = target
       ensureButton()
       placeButton()
@@ -393,6 +398,19 @@ import {
   window.addEventListener('scroll', placeButton, true)
   window.addEventListener('resize', placeButton)
 
-  const api: AutofillApi = Object.freeze({ fill, summary })
+  function setOptions(next: AutofillOptions): void {
+    options = { ...next }
+    if (!options.showButton) {
+      hideButton()
+    }
+  }
+
+  const api: AutofillApi = Object.freeze({ fill, summary, setOptions })
   Object.defineProperty(scope, AUTOFILL_API, { value: api })
+
+  // Ask for options; until they arrive the button stays hidden, so an excluded site never shows it.
+  const send = scope[AUTOFILL_BINDING]
+  if (typeof send === 'function') {
+    send(JSON.stringify({ kind: 'ready' }))
+  }
 })()

@@ -1,6 +1,7 @@
 import * as vscode from 'vscode'
 
 import type { PageMessageSource } from '../browser/page-agent'
+import { settings } from '../settings'
 import { pickOne, type PickItem } from '../ui/pick'
 import { itemMatchesUrl } from '../vault/uri-matching'
 import type { Vault } from '../vault/vault'
@@ -116,11 +117,9 @@ export class PasskeyController {
           this.log.warn(`Could not answer the page: ${String(error)}`),
         )
 
-    if (
-      !vscode.workspace
-        .getConfiguration('vaultAutofill')
-        .get<boolean>('passkeys.enabled', true)
-    ) {
+    // Turned off, or a site the user excluded: the browser handles the request as if the
+    // extension were not there.
+    if (!settings.passkeysEnabled() || settings.isExcluded(source.url)) {
       await answer({ outcome: 'fallback' })
       return
     }
@@ -556,7 +555,7 @@ export class PasskeyController {
     const related = this.vault.logins
       .filter(
         (item) =>
-          itemMatchesUrl(item, origin) ||
+          itemMatchesUrl(item, origin, settings.defaultUriMatch()) ||
           passkeyOf(item)?.rpId.toLowerCase() === rpId,
       )
       .sort((a, b) => a.name.localeCompare(b.name))

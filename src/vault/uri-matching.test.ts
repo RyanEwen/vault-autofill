@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { uriMatches } from './uri-matching'
+import { isExcludedSite, uriMatches } from './uri-matching'
 import { UriMatchType } from './vault-item'
 
 describe('uriMatches', () => {
@@ -103,5 +103,66 @@ describe('uriMatches', () => {
       uriMatches('http://192.168.1.10', null, 'http://192.168.1.11/'),
       false,
     )
+  })
+})
+
+describe('default match rule', () => {
+  it('applies to URIs without their own match setting', () => {
+    assert.equal(
+      uriMatches(
+        'https://example.com/admin',
+        null,
+        'https://example.com/admin/x',
+        UriMatchType.StartsWith,
+      ),
+      true,
+    )
+    assert.equal(
+      uriMatches(
+        'https://example.com',
+        null,
+        'https://login.example.com/',
+        UriMatchType.Host,
+      ),
+      false,
+    )
+    assert.equal(
+      uriMatches(
+        'https://example.com',
+        UriMatchType.Domain,
+        'https://login.example.com/',
+        UriMatchType.Never,
+      ),
+      true,
+    )
+  })
+})
+
+describe('isExcludedSite', () => {
+  it('matches the host and its subdomains, in any entry form', () => {
+    for (const entry of [
+      'example.com',
+      'https://example.com/path',
+      '*.example.com',
+      ' Example.COM ',
+    ]) {
+      assert.equal(
+        isExcludedSite('https://login.example.com/x', [entry]),
+        true,
+        entry,
+      )
+    }
+  })
+
+  it('does not match look-alikes or other sites', () => {
+    assert.equal(
+      isExcludedSite('https://notexample.com/', ['example.com']),
+      false,
+    )
+    assert.equal(
+      isExcludedSite('https://example.com.evil.io/', ['example.com']),
+      false,
+    )
+    assert.equal(isExcludedSite('https://example.com/', ['', '   ']), false)
   })
 })
