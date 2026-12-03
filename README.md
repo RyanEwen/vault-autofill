@@ -55,14 +55,15 @@ Agents and tools that drive the integrated browser can read what is filled into 
 
 ## Settings
 
-| Setting                                      | Default | What it does                                                                  |
-| -------------------------------------------- | ------- | ----------------------------------------------------------------------------- |
-| `vaultAutofill.cliPath`                      | `bw`    | Path to the Bitwarden CLI.                                                    |
-| `vaultAutofill.syncIntervalMinutes`          | `5`     | Background sync while unlocked; `0` turns it off.                             |
-| `vaultAutofill.lockAfterIdleMinutes`         | `30`    | Lock after this long without use; `0` keeps it unlocked until VS Code closes. |
-| `vaultAutofill.copyTotpAfterFill`            | `true`  | Copy a login's code when the page has no code field.                          |
-| `vaultAutofill.passkeys.enabled`             | `true`  | Answer passkey requests from the vault.                                       |
-| `vaultAutofill.passkeys.verificationMinutes` | `5`     | How long a master-password check counts for passkeys (at most 60).            |
+| Setting                                      | Default | What it does                                                                                                                                            |
+| -------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vaultAutofill.cliPath`                      | `bw`    | Path to the Bitwarden CLI.                                                                                                                              |
+| `vaultAutofill.syncIntervalMinutes`          | `5`     | Background sync while unlocked; `0` turns it off.                                                                                                       |
+| `vaultAutofill.lockAfterIdleMinutes`         | `30`    | Lock after this long without use; `0` keeps it unlocked until VS Code closes.                                                                           |
+| `vaultAutofill.copyTotpAfterFill`            | `true`  | Copy a login's code when the page has no code field.                                                                                                    |
+| `vaultAutofill.passkeys.enabled`             | `true`  | Answer passkey requests from the vault.                                                                                                                 |
+| `vaultAutofill.passkeys.verificationMinutes` | `5`     | How long a master-password check counts for passkeys (at most 60).                                                                                      |
+| `vaultAutofill.hideElectronFromSites`        | `true`  | Show sites the browser without the `Electron` part of its identity; some sites (Outline, for one) otherwise send passkey sign-ins to their desktop app. |
 
 These are user settings only; a workspace cannot change them.
 
@@ -72,6 +73,7 @@ These are user settings only; a workspace cannot change them.
 - Items without a match setting are matched by base domain; the account default and equivalent domains are not available through the CLI.
 - One passkey per login, ES256 only, top-level pages only; no passkey suggestions in username boxes.
 - Cross-site frames are not filled. Saving new passwords, cards and identities are not included.
+- Browser automation tools that set their own browser identity (for example a browser MCP's emulation) replace the Electron-free one on that page until the setting changes or the extension reattaches.
 
 ## Privacy
 

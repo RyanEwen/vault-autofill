@@ -116,6 +116,12 @@
           "markdownDescription": "When a site requires user verification for a passkey, you are asked for your master password. Skip asking again for this many minutes. Set to `0` to ask every time.",
           "scope": "application",
           "maximum": 60
+        },
+        "vaultAutofill.hideElectronFromSites": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Present VS Code's integrated browser to sites without the `Electron` part of its identity. Some sites (Outline, for one) take `Electron` to mean their own desktop app and send passkey sign-ins there, where they cannot complete. Turn off to show sites the browser's full identity."
         }
       }
     }

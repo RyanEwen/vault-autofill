@@ -6,6 +6,12 @@ import {
   PASSKEY_RESOLVER,
 } from '../page/page-protocol'
 import type { CdpClient, CdpEvent } from './cdp-client'
+import {
+  mentionsElectron,
+  withoutElectron,
+  type UserAgentMetadata,
+  type UserAgentOverride,
+} from './user-agent'
 
 /** A frame as the browser reports it. */
 export interface FrameInfo {
@@ -67,10 +73,14 @@ export class PageAgent {
   private readonly contextGoneListeners = new Set<(uniqueId: string) => void>()
   private mainFrameId: string | undefined
   private readonly unsubscribe: () => void
+  /** The browser's own identity, read once before any override, so turning the override off restores it. */
+  private originalIdentity: UserAgentOverride | undefined
+  private identityOverridden = false
 
   /**
    * @param isActiveTab Says whether this page's tab is the one the user is looking at. Requests
    *   from other tabs are refused, so a background page cannot open a picker.
+   * @param hideElectron Says whether to present the browser to sites without its Electron token.
    */
   constructor(
     private readonly client: CdpClient,
@@ -78,6 +88,7 @@ export class PageAgent {
     private readonly scripts: PageScripts,
     private readonly handlers: PageMessageHandlers,
     readonly isActiveTab: () => boolean = () => true,
+    private readonly hideElectron: () => boolean = () => false,
   ) {
     this.unsubscribe = client.onEvent((event) => {
       if (event.sessionId === sessionId) {
@@ -95,6 +106,7 @@ export class PageAgent {
     await this.send('Runtime.addBinding', { name: PASSKEY_BINDING })
     await this.send('Page.enable')
     await this.send('Runtime.enable')
+    await this.applyIdentity().catch(() => undefined)
 
     const tree = await this.send<{ frameTree: FrameTreeNode }>(
       'Page.getFrameTree',
@@ -111,6 +123,68 @@ export class PageAgent {
       worldName: AUTOFILL_WORLD,
       runImmediately: true,
     })
+  }
+
+  /**
+   * Applies the identity setting: without Electron when `hideElectron` says so, otherwise the
+   * browser's own. Safe to call again when the setting changes. Another tool that overrides the
+   * user agent on this page (a browser automation bridge) replaces this until the next call.
+   */
+  async applyIdentity(): Promise<void> {
+    this.originalIdentity ??= await this.readIdentity()
+    const original = this.originalIdentity
+    if (!original) {
+      return
+    }
+
+    if (this.hideElectron()) {
+      if (mentionsElectron(original.userAgent, original.userAgentMetadata)) {
+        await this.send(
+          'Emulation.setUserAgentOverride',
+          withoutElectron(original.userAgent, original.userAgentMetadata),
+        )
+        this.identityOverridden = true
+      }
+    } else if (this.identityOverridden) {
+      await this.send('Emulation.setUserAgentOverride', original)
+      this.identityOverridden = false
+    }
+  }
+
+  /** Reads the browser's identity, including client hints, from the page's main frame. */
+  private async readIdentity(): Promise<UserAgentOverride | undefined> {
+    const response = await this.send<{
+      result?: {
+        value?: { userAgent: string; metadata?: UserAgentMetadata }
+      }
+    }>('Runtime.evaluate', {
+      expression: `(async () => ({
+        userAgent: navigator.userAgent,
+        metadata: navigator.userAgentData
+          ? await navigator.userAgentData.getHighEntropyValues(['architecture', 'bitness', 'model', 'platformVersion', 'fullVersionList', 'wow64'])
+          : undefined,
+      }))()`,
+      returnByValue: true,
+      awaitPromise: true,
+    })
+    const value = response.result?.value
+    if (!value?.userAgent) {
+      return undefined
+    }
+    return {
+      userAgent: value.userAgent,
+      userAgentMetadata: value.metadata && {
+        brands: value.metadata.brands,
+        fullVersionList: value.metadata.fullVersionList,
+        platform: value.metadata.platform,
+        platformVersion: value.metadata.platformVersion ?? '',
+        architecture: value.metadata.architecture ?? '',
+        model: value.metadata.model ?? '',
+        mobile: value.metadata.mobile ?? false,
+        bitness: value.metadata.bitness,
+        wow64: value.metadata.wow64,
+      },
+    }
   }
 
   /** The frame's current state, or `undefined` once it has gone. */

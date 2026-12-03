@@ -95,13 +95,25 @@ async function startBridge(
     readFile(context.asAbsolutePath('dist/page/autofill-world.js'), 'utf8'),
     readFile(context.asAbsolutePath('dist/page/passkey-shim.js'), 'utf8'),
   ])
+  const hideElectron = () =>
+    vscode.workspace
+      .getConfiguration('vaultAutofill')
+      .get<boolean>('hideElectronFromSites', true)
   const bridge = new BrowserBridge(
     { autofill, passkey },
     { onAutofillMessage, onPasskeyMessage },
     log,
+    hideElectron,
   )
   bridge.start()
-  context.subscriptions.push(bridge)
+  context.subscriptions.push(
+    bridge,
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration('vaultAutofill.hideElectronFromSites')) {
+        void bridge.applyIdentity()
+      }
+    }),
+  )
   return bridge
 }
 

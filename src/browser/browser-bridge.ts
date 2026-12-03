@@ -34,7 +34,24 @@ export class BrowserBridge implements vscode.Disposable {
     private readonly scripts: PageScripts,
     private readonly handlers: PageMessageHandlers,
     private readonly log: vscode.LogOutputChannel,
+    private readonly hideElectron: () => boolean = () => false,
   ) {}
+
+  /** Re-applies the identity setting to every attached page, after the setting changes. */
+  async applyIdentity(): Promise<void> {
+    for (const connection of this.connections.values()) {
+      const current = await connection
+      for (const page of current?.pages.values() ?? []) {
+        await page
+          .applyIdentity()
+          .catch((error: unknown) =>
+            this.log.warn(
+              `Could not update a page's browser identity: ${String(error)}`,
+            ),
+          )
+      }
+    }
+  }
 
   /** Whether VS Code granted the `browser` API proposal to this extension. */
   static isAvailable(): boolean {
@@ -166,6 +183,7 @@ export class BrowserBridge implements vscode.Disposable {
       this.handlers,
       // VS Code keeps one object per tab, so identity says whether this tab is the active one.
       () => vscode.window.activeBrowserTab === tab,
+      this.hideElectron,
     )
     connection.pages.set(sessionId, agent)
     try {
