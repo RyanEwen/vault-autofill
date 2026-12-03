@@ -1,0 +1,116 @@
+name: Release
+
+# Releases a vX.Y.Z tag (REL-5): reruns the gate, checks that the tag, package.json and the notes
+# file agree, attaches the .vsix and SHA256SUMS to a GitHub Release (DIST-5), then publishes to the
+# Visual Studio Marketplace when the VSCE_PAT secret is set. Never falls back to generated notes.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+# Anything that publishes never cancels a run in progress (CI-5).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Validate, package and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install the pinned npm
+        run: npm install -g npm@11.19.1
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The tag, the version source and the notes file must name the same version.
+      - name: Check version and notes
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          declared="$(node -p "require('./package.json').version")"
+          if [[ "$declared" != "$version" ]]; then
+            echo "::error::Tag $TAG does not match version $declared in package.json"
+            exit 1
+          fi
+          notes="release-notes/$version.md"
+          if [[ ! -s "$notes" ]]; then
+            echo "::error::Missing or empty $notes; release notes are written and committed before tagging"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "notes=$notes" >> "$GITHUB_OUTPUT"
+
+      - name: Validate
+        run: npm run validate
+
+      - name: Package
+        id: package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          npm run package
+          vsix=".artifacts/packages/$VERSION/vault-autofill-$VERSION.vsix"
+          (cd "$(dirname "$vsix")" && sha256sum "$(basename "$vsix")" > SHA256SUMS)
+          echo "vsix=$vsix" >> "$GITHUB_OUTPUT"
+          echo "sums=$(dirname "$vsix")/SHA256SUMS" >> "$GITHUB_OUTPUT"
+
+      # The notes file holds bullets only; the heading, install steps and disclosure are added here.
+      - name: Assemble release body
+        env:
+          NOTES: ${{ steps.version.outputs.notes }}
+        run: |
+          {
+            echo "## What's new"
+            echo
+            cat "$NOTES"
+            echo
+            echo "## Install"
+            echo
+            echo "Install from the Visual Studio Marketplace, or download the \`.vsix\` below and run **Extensions: Install from VSIX...**. Then add \`ryanewen.vault-autofill\` to \`enable-proposed-api\` in your runtime arguments and restart VS Code, as the README explains."
+            echo
+            echo "*AI disclosure: this release and the related code were written with the assistance of AI.*"
+          } > "$RUNNER_TEMP/release-body.md"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+          VSIX: ${{ steps.package.outputs.vsix }}
+          SUMS: ${{ steps.package.outputs.sums }}
+        run: |
+          gh release create "$TAG" "$VSIX" "$SUMS" \
+            --verify-tag \
+            --title "Bitwarden for VS Code (unofficial) $VERSION" \
+            --notes-file "$RUNNER_TEMP/release-body.md" \
+            --latest
+
+      # The extension uses VS Code's proposed browser API, so publishing names it explicitly.
+      - name: Publish to the Marketplace
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+          VSIX: ${{ steps.package.outputs.vsix }}
+        run: |
+          if [[ -z "$VSCE_PAT" ]]; then
+            echo "::warning::VSCE_PAT is not set, so the Marketplace was not updated."
+            exit 0
+          fi
+          npx vsce publish --packagePath "$VSIX" --allow-proposed-apis browser

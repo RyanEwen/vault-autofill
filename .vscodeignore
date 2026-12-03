@@ -1,0 +1,7 @@
+**
+!dist/**
+!assets/generated/icon-256.png
+!package.json
+!README.md
+!CHANGELOG.md
+!LICENSE

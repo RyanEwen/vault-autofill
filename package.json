@@ -1,0 +1,182 @@
+{
+  "name": "vault-autofill",
+  "displayName": "Bitwarden for VS Code (unofficial)",
+  "description": "Fills logins, one-time codes and passkeys from your Bitwarden\u00ae or Vaultwarden vault into VS Code's integrated browser. Not affiliated with Bitwarden, Inc.",
+  "version": "0.2.0",
+  "publisher": "ryanewen",
+  "icon": "assets/generated/icon-256.png",
+  "license": "MIT",
+  "packageManager": "npm@11.19.1",
+  "engines": {
+    "vscode": "^1.148.0",
+    "node": "24.22.3",
+    "npm": "11.19.1"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./dist/extension.js",
+  "extensionKind": [
+    "workspace"
+  ],
+  "enabledApiProposals": [
+    "browser"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "vaultAutofill.signIn",
+        "title": "Sign In",
+        "category": "Bitwarden"
+      },
+      {
+        "command": "vaultAutofill.unlock",
+        "title": "Unlock Vault",
+        "category": "Bitwarden"
+      },
+      {
+        "command": "vaultAutofill.lock",
+        "title": "Lock Vault",
+        "category": "Bitwarden"
+      },
+      {
+        "command": "vaultAutofill.sync",
+        "title": "Sync Vault",
+        "category": "Bitwarden"
+      },
+      {
+        "command": "vaultAutofill.fillLogin",
+        "title": "Fill Login in Browser",
+        "category": "Bitwarden"
+      },
+      {
+        "command": "vaultAutofill.showStatus",
+        "title": "Show Vault Status",
+        "category": "Bitwarden"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "vaultAutofill.fillLogin",
+        "key": "ctrl+shift+l",
+        "mac": "cmd+shift+l",
+        "when": "activeEditor == 'workbench.editor.browser'"
+      }
+    ],
+    "configuration": {
+      "title": "Bitwarden for VS Code (unofficial)",
+      "properties": {
+        "vaultAutofill.cliPath": {
+          "type": "string",
+          "default": "bw",
+          "scope": "machine",
+          "markdownDescription": "Path to the Bitwarden CLI (`bw`). Leave as `bw` to use the one on your `PATH`. The extension keeps its own CLI sign-in in its storage folder, separate from `bw` in your terminals."
+        },
+        "vaultAutofill.syncIntervalMinutes": {
+          "type": "number",
+          "default": 5,
+          "minimum": 0,
+          "markdownDescription": "How often to pull changes from your Bitwarden server while the vault is unlocked. The vault is also synced when you unlock it and before every passkey is saved. Set to `0` to sync only then and on **Bitwarden: Sync Vault**.",
+          "scope": "application",
+          "maximum": 1440
+        },
+        "vaultAutofill.lockAfterIdleMinutes": {
+          "type": "number",
+          "default": 30,
+          "minimum": 0,
+          "markdownDescription": "Lock the vault after this many minutes without a fill or passkey use. Set to `0` to stay unlocked until VS Code closes. The vault always locks when VS Code closes.",
+          "scope": "application",
+          "maximum": 1440
+        },
+        "vaultAutofill.copyTotpAfterFill": {
+          "type": "boolean",
+          "default": true,
+          "description": "After filling a login that has a two-factor secret, copy its current code to the clipboard so it is ready for the next page.",
+          "scope": "application"
+        },
+        "vaultAutofill.passkeys.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Answer passkey requests in the integrated browser with passkeys stored in your Bitwarden vault, and offer to save new ones there.",
+          "scope": "application"
+        },
+        "vaultAutofill.passkeys.verificationMinutes": {
+          "type": "number",
+          "default": 5,
+          "minimum": 0,
+          "markdownDescription": "When a site requires user verification for a passkey, you are asked for your master password. Skip asking again for this many minutes. Set to `0` to ask every time.",
+          "scope": "application",
+          "maximum": 60
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "package": "node scripts/build.mjs --production && node scripts/package.mjs",
+    "test": "node scripts/run-tests.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "validate": "npm run format:check && npm run lint && npm run typecheck && npm run check:icons && npm run test && npm run build",
+    "test:browser": "npm run build && node --import ./scripts/browser-check/register-fake-vscode.mjs --import tsx scripts/browser-check/run.ts",
+    "prebuild": "devkit-notices",
+    "prepare": "lefthook install",
+    "icons": "devkit-icons",
+    "check:icons": "devkit-icons --check"
+  },
+  "dependencies": {
+    "tldts": "7.6.4"
+  },
+  "devDependencies": {
+    "@dynamic-solutions-canada/devkit": "github:Dynamic-Solutions-Canada/devkit#v0.34.0",
+    "@eslint/js": "10.0.1",
+    "@resvg/resvg-js": "2.6.2",
+    "@simplewebauthn/server": "14.1.0",
+    "@types/node": "26.6.11",
+    "@types/vscode": "1.146.0",
+    "@typescript/native": "npm:typescript@7.0.2",
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2",
+    "eslint": "10.16.0",
+    "globals": "17.15.0",
+    "lefthook": "2.2.4",
+    "prettier": "3.10.2",
+    "tsx": "4.23.15",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "typescript-eslint": "8.74.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/RyanEwen/vault-autofill.git"
+  },
+  "bugs": {
+    "url": "https://github.com/RyanEwen/vault-autofill/issues"
+  },
+  "homepage": "https://github.com/RyanEwen/vault-autofill#readme",
+  "keywords": [
+    "bitwarden",
+    "vaultwarden",
+    "password manager",
+    "passkeys",
+    "autofill",
+    "totp",
+    "integrated browser"
+  ],
+  "allowScripts": {
+    "@vscode/vsce-sign@2.1.1": false,
+    "esbuild@0.28.2": true,
+    "lefthook": false
+  }
+}

@@ -1,0 +1,4 @@
+dist/
+.artifacts/
+.worktrees/
+src/types/vscode.proposed.browser.d.ts
