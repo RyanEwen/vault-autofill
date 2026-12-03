@@ -9,6 +9,7 @@ import type { PageMessageHandlers } from './browser/page-agent'
 import { PasskeyController } from './passkeys/passkey-controller'
 import { settings, SETTINGS_SECTION } from './settings'
 import { BwCli } from './vault/bw-cli'
+import { UnlockMemory } from './vault/unlock-memory'
 import { Vault } from './vault/vault'
 import { VaultController } from './vault/vault-controller'
 
@@ -27,7 +28,11 @@ export async function activate(
   await mkdir(cliDataDir, { recursive: true, mode: 0o700 })
   const cli = new BwCli(settings.cliPath, cliDataDir)
   const vault = new Vault(cli)
-  const vaultController = new VaultController(vault, log)
+  const vaultController = new VaultController(
+    vault,
+    log,
+    new UnlockMemory(context.secrets),
+  )
   context.subscriptions.push(vaultController)
 
   // Controllers exist before the bridge starts, so a page message can never arrive first.

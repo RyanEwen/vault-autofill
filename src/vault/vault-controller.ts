@@ -3,6 +3,7 @@ import * as vscode from 'vscode'
 import { askMasterPassword, pickOne } from '../ui/pick'
 import { BwError } from './bw-cli'
 import { settings, SETTINGS_SECTION } from '../settings'
+import type { UnlockMemory } from './unlock-memory'
 import type { UnlockResult, Vault } from './vault'
 
 /** This extension's id, for opening its settings. Permanent: never change it. */
@@ -41,10 +42,12 @@ export class VaultController implements vscode.Disposable {
   private lastVerifiedAt = 0
   private unlocking: Promise<boolean> | undefined
   private lastState: Vault['state'] = 'unknown'
+  private shuttingDown = false
 
   constructor(
     private readonly vault: Vault,
     private readonly log: vscode.LogOutputChannel,
+    private readonly memory: UnlockMemory,
   ) {
     this.statusItem.name = 'Bitwarden'
     this.statusItem.command = 'vaultAutofill.showStatus'
@@ -54,6 +57,7 @@ export class VaultController implements vscode.Disposable {
         if (event.affectsConfiguration(SETTINGS_SECTION)) {
           this.scheduleSync()
           this.touch()
+          void this.keepUnlockMemoryCurrent()
         }
       }),
     )
@@ -77,11 +81,41 @@ export class VaultController implements vscode.Disposable {
       }
       this.lastState = state
     }
+    void this.keepUnlockMemoryCurrent()
     this.render()
+  }
+
+  /**
+   * Keeps the stored session key in step with the vault: stored while unlocked with
+   * `stayUnlockedAfterRestart` on, removed on any lock, sign-out, or when the setting goes off.
+   */
+  private async keepUnlockMemoryCurrent(): Promise<void> {
+    try {
+      const session = this.vault.sessionKeyForStorage
+      if (
+        settings.stayUnlockedAfterRestart() &&
+        this.vault.state === 'unlocked' &&
+        session
+      ) {
+        await this.memory.remember(session)
+      } else if (!this.shuttingDown) {
+        await this.memory.forget()
+      }
+    } catch (error) {
+      this.log.warn(`Could not update the remembered unlock: ${String(error)}`)
+    }
   }
 
   /** Reads the CLI's status once at startup so the status bar is right from the start. */
   async initialize(): Promise<void> {
+    // With stayUnlockedAfterRestart, pick up the key kept from the last run first.
+    if (settings.stayUnlockedAfterRestart()) {
+      const session = await this.memory.recall().catch(() => undefined)
+      if (session && (await this.vault.resume(session))) {
+        this.log.info('Stayed unlocked from the last session.')
+        return
+      }
+    }
     await this.vault
       .refreshStatus()
       .catch((error: unknown) =>
@@ -272,8 +306,17 @@ export class VaultController implements vscode.Disposable {
     for (const disposable of this.disposables) {
       disposable.dispose()
     }
-    // Forget the session key; the CLI's own copy stays encrypted on disk.
-    void this.vault.lock()
+    // With stayUnlockedAfterRestart the CLI is left unlocked so the kept key still works next
+    // time; only this process forgets it. Otherwise lock, which also invalidates the key.
+    this.shuttingDown = true
+    if (
+      settings.stayUnlockedAfterRestart() &&
+      this.vault.state === 'unlocked'
+    ) {
+      this.vault.release()
+    } else {
+      void this.vault.lock()
+    }
   }
 
   private async unlockFlow(): Promise<boolean> {

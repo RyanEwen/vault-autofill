@@ -94,4 +94,23 @@ describe('Vault', () => {
     const lastList = calls.filter((call) => call.args[0] === 'list').at(-1)
     assert.equal(lastList?.session, 'session-2')
   })
+
+  it('resumes from a kept session key the CLI still accepts, and refuses a stale one', async () => {
+    const { vault } = fakeVault({
+      status: (request) =>
+        JSON.stringify({
+          status: request.session === 'kept' ? 'unlocked' : 'locked',
+        }),
+      sync: () => '',
+      list: () => JSON.stringify([login]),
+    })
+
+    assert.equal(await vault.resume('stale'), false)
+    assert.equal(vault.state, 'locked')
+    assert.equal(vault.sessionKeyForStorage, undefined)
+
+    assert.equal(await vault.resume('kept'), true)
+    assert.equal(vault.state, 'unlocked')
+    assert.equal(vault.logins.length, 1)
+  })
 })

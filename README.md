@@ -48,6 +48,7 @@ The extension keeps its own CLI sign-in in its storage folder, so it and `bw` in
 - **Pages ask; you choose in VS Code.** You pick the login or passkey in VS Code's own picker, and only that one reaches the page. Background tabs and unfocused pages are refused.
 - **The browser vouches for the site.** Matching and passkey checks use the address VS Code's browser reports, never one a page gives. Passkeys work only for their own site, in the top-level page.
 - **Nothing reaches a page that has moved on.** Each answer goes to the exact document that asked; if the page navigates while you choose, nothing is filled or signed.
+- **Locking means locked.** The unlock key lives only in memory unless you turn on `vaultAutofill.stayUnlockedAfterRestart`, which keeps it in your operating system's credential store, where any program running as you could use it. Locking or signing out removes it.
 - **User verification is never claimed without a check.** Sites that require it get a master-password prompt (accepted for a few minutes). Items set to re-prompt always ask.
 - **Edits keep the whole item.** Saving a passkey syncs first and writes the full item back.
 
@@ -61,6 +62,7 @@ Agents and tools that drive the integrated browser can read what is filled into 
 | `vaultAutofill.syncIntervalMinutes`          | `5`      | Background sync while unlocked; `0` turns it off.                                                                                                       |
 | `vaultAutofill.lockAfterIdleMinutes`         | `30`     | Lock after this long without use; `0` keeps it unlocked until VS Code closes.                                                                           |
 | `vaultAutofill.timeoutAction`                | `lock`   | After the idle timeout, lock, or sign out (which removes the local vault copy).                                                                         |
+| `vaultAutofill.stayUnlockedAfterRestart`     | `false`  | Stay unlocked across VS Code restarts (like the official **Never**), by keeping the unlock key in your OS credential store.                             |
 | `vaultAutofill.defaultUriMatch`              | `domain` | Match rule for saved addresses without their own (base domain, host, starts with, regular expression, exact, never).                                    |
 | `vaultAutofill.copyTotpAfterFill`            | `true`   | Copy a login's code when the page has no code field.                                                                                                    |
 | `vaultAutofill.clearClipboardSeconds`        | `60`     | Clear a copied code after this many seconds; `0` leaves it.                                                                                             |

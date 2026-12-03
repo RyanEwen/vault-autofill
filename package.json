@@ -116,6 +116,12 @@
           "scope": "application",
           "markdownDescription": "What happens after `#vaultAutofill.lockAfterIdleMinutes#` without use."
         },
+        "vaultAutofill.stayUnlockedAfterRestart": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "markdownDescription": "Keep the vault unlocked when VS Code or its extensions restart, like the official extension's **Never** timeout. The unlock key is kept in your operating system's credential store (Windows Credential Manager, the macOS keychain or the Linux secret service), where any program running as you could use it to unlock your vault copy without your master password. Locking or signing out removes it. Set `#vaultAutofill.lockAfterIdleMinutes#` to `0` as well to never lock."
+        },
         "vaultAutofill.defaultUriMatch": {
           "type": "string",
           "enum": [

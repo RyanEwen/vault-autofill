@@ -11,6 +11,7 @@ import {
 } from '../../src/browser/page-agent'
 import { PasskeyController } from '../../src/passkeys/passkey-controller'
 import { BwCli } from '../../src/vault/bw-cli'
+import { UnlockMemory } from '../../src/vault/unlock-memory'
 import { Vault } from '../../src/vault/vault'
 import { VaultController } from '../../src/vault/vault-controller'
 import { passkeyOf } from '../../src/vault/vault-item'
@@ -162,7 +163,16 @@ async function main(): Promise<void> {
     error: console.error,
   } as never
   const vault = new Vault(new BwCli(() => bwPath))
-  const vaultController = new VaultController(vault, log)
+  const secrets = new Map<string, string>()
+  const vaultController = new VaultController(
+    vault,
+    log,
+    new UnlockMemory({
+      get: async (key: string) => secrets.get(key),
+      store: async (key: string, value: string) => void secrets.set(key, value),
+      delete: async (key: string) => void secrets.delete(key),
+    } as never),
+  )
   const passkeys = new PasskeyController(vault, vaultController, log)
   const autofill = new AutofillController(
     vault,

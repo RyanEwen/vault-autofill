@@ -192,6 +192,35 @@ export class Vault {
     return this.unlock(masterPassword)
   }
 
+  /**
+   * Picks up a session key kept from an earlier run (the `stayUnlockedAfterRestart` setting).
+   *
+   * @returns Whether the CLI accepted it; a key from before a lock or sign-out no longer works.
+   */
+  async resume(session: string): Promise<boolean> {
+    this.session = session
+    const state = await this.refreshStatus().catch(() => this.currentState)
+    if (state !== 'unlocked') {
+      this.forget()
+      return false
+    }
+    await this.loadAfterUnlock().catch(() => undefined)
+    return this.currentState === 'unlocked'
+  }
+
+  /** The current session key, for keeping it across restarts. */
+  get sessionKeyForStorage(): string | undefined {
+    return this.session
+  }
+
+  /**
+   * Forgets the session key and items in memory without locking the CLI, so a kept key still
+   * works after a restart. Used when VS Code shuts down with `stayUnlockedAfterRestart` on.
+   */
+  release(): void {
+    this.forget()
+  }
+
   /** Signs the CLI out, removing its local vault copy, so another account or server can be used. */
   async logOut(): Promise<void> {
     this.forget()
@@ -209,6 +238,8 @@ export class Vault {
         args: ['unlock', '--passwordenv', 'BW_PASSWORD', '--raw'],
         env: { BW_PASSWORD: masterPassword },
       })
+      // The new key replaces the old one; listeners keep any stored copy current.
+      this.emit()
       return true
     } catch (error) {
       if (error instanceof BwError && error.kind === 'invalidPassword') {

@@ -198,7 +198,12 @@ export class BrowserBridge implements vscode.Disposable {
       {
         ...this.options,
         // VS Code keeps one object per tab, so identity says whether this tab is the active one.
-        isActiveTab: () => vscode.window.activeBrowserTab === tab,
+        // Right after the extension host starts VS Code may not have reported the active tab yet;
+        // an unknown answer is no objection, and the page's own focus check still applies.
+        isActiveTab: () => {
+          const active = vscode.window.activeBrowserTab
+          return active === undefined || active === tab
+        },
       },
     )
     connection.pages.set(sessionId, agent)

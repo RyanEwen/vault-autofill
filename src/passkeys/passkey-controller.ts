@@ -145,10 +145,12 @@ export class PasskeyController {
     try {
       // Like a browser, answer only the page the user is looking at: a background tab or an
       // unfocused document cannot open a picker that someone typing elsewhere might accept.
-      const presence = source.agent.isActiveTab()
-        ? await source.agent.userPresence(source.frameId)
-        : undefined
-      if (!presence?.hasFocus) {
+      const activeTab = source.agent.isActiveTab()
+      const presence = await source.agent.userPresence(source.frameId)
+      if (!activeTab || !presence.hasFocus) {
+        this.log.info(
+          `Refused a passkey request from ${source.origin}: active tab ${activeTab}, focused ${presence.hasFocus}, user activation ${presence.hasActivation}`,
+        )
         throw new CeremonyError(
           'NotAllowedError',
           'The document is not focused.',

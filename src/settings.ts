@@ -42,6 +42,8 @@ export const settings = {
   cliPath: (): string => read('cliPath', 'bw') || 'bw',
   syncIntervalMinutes: (): number => bounded('syncIntervalMinutes', 5, 1440),
   lockAfterIdleMinutes: (): number => bounded('lockAfterIdleMinutes', 30, 1440),
+  stayUnlockedAfterRestart: (): boolean =>
+    read('stayUnlockedAfterRestart', false),
   timeoutAction: (): TimeoutAction =>
     read<string>('timeoutAction', 'lock') === 'logOut' ? 'logOut' : 'lock',
   copyTotpAfterFill: (): boolean => read('copyTotpAfterFill', true),
