@@ -5,6 +5,11 @@ updates:
     directory: '/'
     schedule:
       interval: weekly
+    ignore:
+      # The types must not be newer than engines.vscode, or packaging fails; move both together.
+      - dependency-name: '@types/vscode'
+      # Pinned to a release tag and bumped by hand, following its release notes (HYG-8).
+      - dependency-name: '@dynamic-solutions-canada/devkit'
     groups:
       npm:
         patterns: ['*']
