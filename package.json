@@ -213,25 +213,25 @@
     "check:icons": "devkit-icons --check"
   },
   "dependencies": {
-    "tldts": "7.6.6"
+    "tldts": "7.6.8"
   },
   "devDependencies": {
-    "@dynamic-solutions-canada/devkit": "github:Dynamic-Solutions-Canada/devkit#v0.34.0",
+    "@dynamic-solutions-canada/devkit": "github:Dynamic-Solutions-Canada/devkit#v0.35.0",
     "@eslint/js": "10.0.1",
     "@resvg/resvg-js": "2.6.2",
-    "@simplewebauthn/server": "14.1.0",
-    "@types/node": "26.6.11",
-    "@types/vscode": "1.146.0",
+    "@simplewebauthn/server": "14.2.0",
+    "@types/node": "26.6.12",
+    "@types/vscode": "1.150.0",
     "@typescript/native": "npm:typescript@7.0.2",
     "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
-    "eslint": "10.16.0",
+    "eslint": "10.17.0",
     "globals": "17.15.0",
-    "lefthook": "2.3.2",
-    "prettier": "3.10.2",
-    "tsx": "4.23.15",
+    "lefthook": "2.3.3",
+    "prettier": "3.10.3",
+    "tsx": "4.23.16",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "typescript-eslint": "8.75.0"
+    "typescript-eslint": "8.76.0"
   },
   "repository": {
     "type": "git",
